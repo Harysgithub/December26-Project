@@ -1,133 +1,142 @@
+import { CityScene, EXHIBITS } from './CityScene.js';
 import './style.css';
-import { CityScene } from './CityScene.js';
 
 const $ = (selector) => document.querySelector(selector);
-const loading = $('#loading-state');
-const errorPanel = $('#model-error');
-const renderStatus = $('#render-status');
-const footerStatus = $('#footer-status');
-const statusLed = $('#status-led');
-const geometryInfo = $('#geometry-info');
-const scaleInfo = $('#scale-info');
-const themeButton = $('#theme-toggle');
-const themeIcon = $('.theme-icon');
-const themeLabel = $('#theme-toggle-label');
-const themeMeta = $('meta[name="theme-color"]');
-const lightInput = $('#light-intensity');
-const lightOutput = $('#light-value');
-const dayButton = $('#day-mode');
-const nightButton = $('#night-mode');
+const elements = {
+  scene: $('#scene-container'), loading: $('#loading-state'), error: $('#model-error'),
+  status: $('#render-status'), footerStatus: $('#footer-status'), led: $('#status-led'),
+  number: $('#active-exhibit-number'), category: $('#active-exhibit-category'),
+  title: $('#active-exhibit-title'), description: $('#active-exhibit-description'),
+  classification: $('#model-classification'), year: $('#model-year'), geometry: $('#geometry-info'),
+  scale: $('#scale-info'), footerNumber: $('#footer-exhibit-number'), footerTitle: $('#footer-exhibit-title'),
+  fieldNumber: $('#field-note-number'), fieldYear: $('#field-note-year'),
+  explodeControl: $('#explode-control'), explode: $('#explode-intensity'), explodeValue: $('#explode-value'),
+};
+const setStatus = (text, ready = false) => {
+  elements.status.textContent = text;
+  elements.footerStatus.textContent = text;
+  elements.led.classList.toggle('is-ready', ready);
+};
 
-function setStatus(label, state = 'ready') {
-  renderStatus.textContent = label;
-  footerStatus.textContent = label;
-  const accent = getComputedStyle(document.documentElement).getPropertyValue('--cyan').trim() || '#55C9E8';
-  const ledColor = state === 'error' ? '#c18a39' : accent;
-  statusLed.style.background = ledColor;
-  statusLed.style.boxShadow = `0 0 7px color-mix(in srgb, ${ledColor}, transparent 55%)`;
-}
+let scene;
+const sceneCallbacks = {
+  onLoading(exhibit) {
+    elements.loading.hidden = false;
+    elements.loading.querySelector('span:last-of-type').textContent = `Preparing ${exhibit.title}`;
+    elements.loading.querySelector('small').textContent = 'Loading source geometry';
+    elements.error.hidden = true;
+    elements.explodeControl.hidden = true;
+    elements.geometry.textContent = 'Loading…';
+    elements.scale.textContent = '—';
+    setStatus('LOADING MODEL');
+  },
+  onLoaded({ exhibit, geometry, scale, canExplode }) {
+    elements.loading.hidden = true;
+    elements.error.hidden = true;
+    elements.geometry.textContent = geometry;
+    elements.scale.textContent = scale;
+    elements.explodeControl.hidden = !canExplode;
+    elements.explode.value = '0';
+    elements.explodeValue.value = '0%';
+    elements.explodeValue.textContent = '0%';
+    setStatus(`${exhibit.id} · MODEL READY`, true);
+  },
+  onSourceError(exhibit, error) {
+    console.error(`Unable to load exhibit ${exhibit.id}:`, error);
+    elements.loading.hidden = true;
+    elements.error.hidden = false;
+    elements.error.querySelector('p').textContent = exhibit.fallback
+      ? 'The city model could not be found. Showing the supplied reference render.'
+      : 'This model could not be loaded. Check that its exported GLB is present.';
+    elements.geometry.textContent = 'Source unavailable';
+    setStatus('MODEL UNAVAILABLE');
+  },
+  onFallback() { elements.error.hidden = false; setStatus('REFERENCE IMAGE · MODEL UNAVAILABLE'); },
+  onReferenceError(error) { console.error('Unable to load the city reference image:', error); },
+};
 
-const scene = new CityScene($('#scene-container'), {
-  onLoaded: ({ geometry, scale }) => {
-    loading.hidden = true;
-    errorPanel.hidden = true;
-    geometryInfo.textContent = geometry;
-    scaleInfo.textContent = scale;
-    setStatus('MODEL READY');
-  },
-  onSourceError: () => {
-    errorPanel.hidden = false;
-    errorPanel.querySelector('p').textContent = 'The original city model could not be found at city-2017.glb. Showing the supplied reference render.';
-    geometryInfo.textContent = 'Reference only';
-    scaleInfo.textContent = '—';
-    setStatus('SOURCE MODEL MISSING', 'error');
-  },
-  onFallback: () => {
-    loading.hidden = true;
-    geometryInfo.textContent = 'PNG reference';
-    setStatus('REFERENCE VIEW · ORBIT ENABLED', 'error');
-  },
-  onReferenceError: () => {
-    loading.hidden = true;
-    errorPanel.hidden = false;
-    errorPanel.querySelector('p').textContent = 'Neither the original city model nor its reference render could be loaded.';
-    setStatus('EXHIBIT ASSET UNAVAILABLE', 'error');
-  },
-});
+scene = new CityScene(elements.scene, sceneCallbacks);
 
-function updateLightTrack() {
-  const value = Number(lightInput.value);
-  const percent = ((value - Number(lightInput.min)) / (Number(lightInput.max) - Number(lightInput.min))) * 100;
-  const accent = getComputedStyle(document.documentElement).getPropertyValue('--cyan').trim();
-  const track = getComputedStyle(document.documentElement).getPropertyValue('--range-track').trim();
-  lightInput.style.background = `linear-gradient(90deg,${accent} ${percent}%,${track} ${percent}%)`;
-}
-
-function applyTheme(theme, persist = true) {
-  const nextTheme = theme === 'light' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = nextTheme;
-  const targetLabel = nextTheme === 'dark' ? 'LIGHT' : 'DARK';
-  const actionLabel = `Switch to ${nextTheme === 'dark' ? 'light' : 'dark'} theme`;
-  themeIcon.textContent = nextTheme === 'dark' ? '☼' : '☾';
-  themeLabel.textContent = targetLabel;
-  themeButton.setAttribute('aria-label', actionLabel);
-  themeButton.title = actionLabel;
-  themeMeta.content = nextTheme === 'light' ? '#EEF2F4' : '#080D18';
-  scene.setTheme(nextTheme);
-  updateLightTrack();
-  if (persist) {
-    try { localStorage.setItem('unknown-atlas-theme', nextTheme); } catch {}
+function activateExhibit(exhibit) {
+  document.title = `The Unknown Atlas — Exhibit ${exhibit.id}`;
+  elements.number.textContent = exhibit.id;
+  elements.category.textContent = exhibit.category;
+  elements.title.textContent = exhibit.title;
+  elements.description.textContent = exhibit.description;
+  elements.classification.textContent = exhibit.classification;
+  elements.year.textContent = exhibit.year;
+  elements.fieldNumber.textContent = exhibit.id;
+  elements.fieldYear.textContent = exhibit.year;
+  elements.footerNumber.textContent = exhibit.id;
+  elements.footerTitle.textContent = exhibit.title.toUpperCase();
+  for (const [id, key] of [['nav-city', 'city'], ['nav-bike', 'bike']]) {
+    const link = $(`#${id}`);
+    const active = key === exhibit.key;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
   }
+  scene.setWireframe(false);
+  $('#solid-mode').classList.add('active');
+  $('#wire-mode').classList.remove('active');
+  $('#solid-mode').setAttribute('aria-pressed', 'true');
+  $('#wire-mode').setAttribute('aria-pressed', 'false');
+  scene.setExplode(0);
+  scene.setExhibit(exhibit);
 }
 
-themeButton.addEventListener('click', () => {
-  applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
-});
-applyTheme(document.documentElement.dataset.theme || 'dark', false);
-
-function applyTimeOfDay(timeOfDay, persist = true) {
-  const nextTime = timeOfDay === 'day' ? 'day' : 'night';
-  scene.setTimeOfDay(nextTime);
-  dayButton.classList.toggle('active', nextTime === 'day');
-  nightButton.classList.toggle('active', nextTime === 'night');
-  dayButton.setAttribute('aria-pressed', String(nextTime === 'day'));
-  nightButton.setAttribute('aria-pressed', String(nextTime === 'night'));
-  if (persist) {
-    try { localStorage.setItem('unknown-atlas-time-of-day', nextTime); } catch {}
-  }
-}
-
-dayButton.addEventListener('click', () => applyTimeOfDay('day'));
-nightButton.addEventListener('click', () => applyTimeOfDay('night'));
-let savedTimeOfDay = 'night';
-try {
-  savedTimeOfDay = localStorage.getItem('unknown-atlas-time-of-day') === 'day' ? 'day' : 'night';
-} catch {}
-applyTimeOfDay(savedTimeOfDay, false);
-
+$('#nav-city').addEventListener('click', (event) => { event.preventDefault(); activateExhibit(EXHIBITS[0]); });
+$('#nav-bike').addEventListener('click', (event) => { event.preventDefault(); activateExhibit(EXHIBITS[1]); });
 $('#reset-camera').addEventListener('click', () => scene.reset());
-const solidButton = $('#solid-mode');
-const wireButton = $('#wire-mode');
-solidButton.addEventListener('click', () => setSurface(false));
-wireButton.addEventListener('click', () => setSurface(true));
-function setSurface(wireframe) {
-  scene.setWireframe(wireframe);
-  solidButton.classList.toggle('active', !wireframe);
-  wireButton.classList.toggle('active', wireframe);
-  solidButton.setAttribute('aria-pressed', String(!wireframe));
-  wireButton.setAttribute('aria-pressed', String(wireframe));
-}
-
-lightInput.addEventListener('input', () => {
-  const value = Number(lightInput.value);
-  lightOutput.value = value.toFixed(1);
-  lightOutput.textContent = value.toFixed(1);
-  updateLightTrack();
-  scene.setIntensity(value);
+$('#solid-mode').addEventListener('click', () => {
+  scene.setWireframe(false);
+  $('#solid-mode').classList.add('active'); $('#wire-mode').classList.remove('active');
+  $('#solid-mode').setAttribute('aria-pressed', 'true'); $('#wire-mode').setAttribute('aria-pressed', 'false');
 });
-
-window.addEventListener('beforeunload', () => scene.dispose(), { once: true });
-
-if (import.meta.hot) {
-  import.meta.hot.dispose(() => scene.dispose());
+$('#wire-mode').addEventListener('click', () => {
+  scene.setWireframe(true);
+  $('#wire-mode').classList.add('active'); $('#solid-mode').classList.remove('active');
+  $('#wire-mode').setAttribute('aria-pressed', 'true'); $('#solid-mode').setAttribute('aria-pressed', 'false');
+});
+const light = $('#light-intensity');
+const updateRange = (input) => {
+  const min = Number(input.min), max = Number(input.max), value = Number(input.value);
+  input.style.background = `linear-gradient(90deg,var(--cyan) ${((value - min) / (max - min)) * 100}%,var(--range-track) ${((value - min) / (max - min)) * 100}%)`;
+};
+light.addEventListener('input', () => { $('#light-value').textContent = Number(light.value).toFixed(1); scene.setIntensity(Number(light.value)); updateRange(light); });
+elements.explode.addEventListener('input', () => {
+  const value = Number(elements.explode.value);
+  elements.explodeValue.value = `${value}%`;
+  elements.explodeValue.textContent = `${value}%`;
+  scene.setExplode(value / 100);
+  updateRange(elements.explode);
+});
+$('#theme-toggle').addEventListener('click', () => {
+  const theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem('unknown-atlas-theme', theme); } catch {}
+  scene.setTheme(theme);
+  const next = theme === 'light' ? 'dark' : 'light';
+  $('#theme-toggle').setAttribute('aria-label', `Switch to ${next} theme`);
+  $('#theme-toggle').title = `Switch to ${next} theme`;
+  $('#theme-toggle-label').textContent = next.toUpperCase();
+});
+for (const [id, time] of [['day-mode', 'day'], ['night-mode', 'night']]) {
+  $(`#${id}`).addEventListener('click', () => {
+    scene.setTimeOfDay(time);
+    for (const [buttonId, buttonTime] of [['day-mode', 'day'], ['night-mode', 'night']]) {
+      const button = $(`#${buttonId}`), active = buttonTime === time;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+  });
 }
+updateRange(light);
+updateRange(elements.explode);
+const initialTheme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+scene.setTheme(initialTheme);
+$('#theme-toggle-label').textContent = initialTheme === 'light' ? 'DARK' : 'LIGHT';
+$('#theme-toggle').setAttribute('aria-label', `Switch to ${initialTheme === 'light' ? 'dark' : 'light'} theme`);
+scene.setIntensity(Number(light.value));
+activateExhibit(EXHIBITS[0]);
+window.addEventListener('pagehide', () => scene.dispose(), { once: true });

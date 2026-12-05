@@ -21,3 +21,7 @@ npm run preview
 ```
 
 `src/CityScene.js` owns the Three.js scene, model loading, camera, viewport day/night environment, and rendering controls. `src/main.js` connects those controls and the persistent interface theme to the UI. `src/ThreeApp.js` remains the scene and renderer lifecycle wrapper.
+
+## 3D assets
+
+Use the exhibit-based asset folders and catalog in [`assets/3d/README.md`](assets/3d/README.md) and [`assets/3d/CATALOG.md`](assets/3d/CATALOG.md). The current city model remains in `public/` so the running exhibit is not disrupted.

@@ -3,6 +3,38 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ThreeApp } from './ThreeApp.js';
 import cityReferenceUrl from '../City Render 2017.png';
+import bikeModelUrl from '../assets/3d/exhibits/002-bike/exports/002-bike-exhibit-v002.glb?url';
+import bikeExplodeLayout from '../assets/3d/exhibits/002-bike/metadata/exploded-view-layout.json';
+
+export const EXHIBITS = [
+  {
+    id: '001',
+    key: 'city',
+    title: 'The 2017 City',
+    category: 'ARCHITECTURAL STUDY · 2017',
+    description: 'An imagined urban landscape, composed of improbable structures and looping paths.',
+    classification: 'Speculative city',
+    year: '2017',
+    geometry: 'GLB · loaded',
+    modelUrl: '/city-2017.glb',
+    fallback: true,
+    neutralMaterial: true,
+  },
+  {
+    id: '002',
+    key: 'bike',
+    title: 'Aprilia RSV4 1000',
+    category: 'MECHANICAL STUDY · RSV4',
+    description: 'A named-part motorcycle assembly, ready to inspect as one machine or component by component.',
+    classification: 'Motorcycle assembly',
+    year: '2018',
+    geometry: 'STEP assembly · 21 parts',
+    modelUrl: bikeModelUrl,
+    explodeLayout: bikeExplodeLayout,
+    fallback: false,
+    neutralMaterial: false,
+  },
+];
 
 export class CityScene {
   constructor(container, callbacks) {
@@ -36,21 +68,32 @@ export class CityScene {
     this.intensity = 1;
     this.model = null;
     this.fallback = null;
+    this.currentExhibit = null;
+    this.currentObjectKey = null;
+    this.loadSequence = 0;
+    this.explodeParts = [];
+    this.explodeProgress = 0;
     this.wireframe = false;
     this.initialCamera = null;
     this.applyEnvironment();
     this.app.onUpdate(() => this.controls.update());
     this.app.start();
-    this.load();
   }
 
-  load() {
-    new GLTFLoader().load('/city-2017.glb', (gltf) => {
+  setExhibit(exhibit) {
+    const requestId = ++this.loadSequence;
+    this.clearExhibit();
+    this.currentExhibit = exhibit;
+    this.callbacks.onLoading(exhibit);
+    new GLTFLoader().load(exhibit.modelUrl, (gltf) => {
+      if (requestId !== this.loadSequence) {
+        this.disposeTree(gltf.scene);
+        return;
+      }
       this.model = gltf.scene;
       const bounds = new THREE.Box3().setFromObject(this.model);
       if (bounds.isEmpty()) {
-        this.callbacks.onSourceError(new Error('The city model has no visible geometry.'));
-        this.loadReference();
+        this.handleModelError(exhibit, new Error('The model has no visible geometry.'));
         return;
       }
       const center = bounds.getCenter(new THREE.Vector3());
@@ -58,28 +101,88 @@ export class CityScene {
       const maxDimension = Math.max(size.x, size.y, size.z, 0.001);
       this.model.position.sub(center);
 
-      const neutral = new THREE.MeshStandardMaterial({
-        color: this.timeOfDay === 'day'
-          ? (this.theme === 'light' ? 0x77838d : 0x707e87)
-          : (this.theme === 'light' ? 0x8293aa : 0xaab9cb),
-        roughness: 0.78,
-        metalness: 0.04,
-      });
-      this.model.traverse((child) => {
-        if (!child.isMesh) return;
-        const previous = Array.isArray(child.material) ? child.material : [child.material];
-        previous.filter(Boolean).forEach((material) => material.dispose());
-        child.material = neutral;
-        child.castShadow = false;
-        child.receiveShadow = false;
-      });
-      this.app.add('city', this.model);
+      if (exhibit.neutralMaterial) this.applyNeutralMaterial(this.model);
+      this.currentObjectKey = `exhibit-${exhibit.key}`;
+      this.app.add(this.currentObjectKey, this.model);
       this.frameObject(this.model, maxDimension);
-      this.callbacks.onLoaded({ geometry: 'GLB · loaded', scale: `${maxDimension.toFixed(2)} u` });
+      this.collectExplodeParts(exhibit.explodeLayout);
+      this.setWireframe(this.wireframe);
+      this.applyEnvironment();
+      const scale = exhibit.key === 'bike' ? `${maxDimension.toFixed(3)} m` : `${maxDimension.toFixed(2)} u`;
+      this.callbacks.onLoaded({ exhibit, geometry: exhibit.geometry, scale, canExplode: this.explodeParts.length > 0 });
     }, undefined, (error) => {
-      this.callbacks.onSourceError(error);
-      this.loadReference();
+      if (requestId !== this.loadSequence) return;
+      this.handleModelError(exhibit, error);
     });
+  }
+
+  handleModelError(exhibit, error) {
+    this.callbacks.onSourceError(exhibit, error);
+    if (exhibit.fallback) this.loadReference();
+  }
+
+  clearExhibit() {
+    if (this.currentObjectKey) this.app.remove(this.currentObjectKey);
+    this.currentObjectKey = null;
+    this.model = null;
+    this.fallback = null;
+    this.explodeParts = [];
+    this.explodeProgress = 0;
+    this.initialCamera = null;
+  }
+
+  disposeTree(root) {
+    root.traverse((child) => {
+      child.geometry?.dispose();
+      const materials = Array.isArray(child.material) ? child.material : [child.material];
+      materials.filter(Boolean).forEach((material) => {
+        for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
+        material.dispose();
+      });
+    });
+  }
+
+  applyNeutralMaterial(root) {
+    const color = this.timeOfDay === 'day'
+      ? (this.theme === 'light' ? 0x77838d : 0x707e87)
+      : (this.theme === 'light' ? 0x8293aa : 0xaab9cb);
+    const neutral = new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.04 });
+    root.traverse((child) => {
+      if (!child.isMesh) return;
+      const previous = Array.isArray(child.material) ? child.material : [child.material];
+      previous.filter(Boolean).forEach((material) => {
+        for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
+        material.dispose();
+      });
+      child.material = neutral;
+      child.castShadow = false;
+      child.receiveShadow = false;
+    });
+  }
+
+  collectExplodeParts(layout) {
+    if (!layout?.components?.length || !this.model) return;
+    const nodes = new Map();
+    this.model.traverse((object) => {
+      if (object.name) nodes.set(object.name, object);
+    });
+    this.explodeParts = layout.components.flatMap((component) => {
+      const object = nodes.get(component.name);
+      if (!object) return [];
+      return [{
+        object,
+        basePosition: object.position.clone(),
+        offset: new THREE.Vector3(component.offsetMeters.x, component.offsetMeters.y, component.offsetMeters.z),
+      }];
+    });
+    this.setExplode(0);
+  }
+
+  setExplode(progress) {
+    this.explodeProgress = THREE.MathUtils.clamp(progress, 0, 1);
+    for (const part of this.explodeParts) {
+      part.object.position.copy(part.basePosition).addScaledVector(part.offset, this.explodeProgress);
+    }
   }
 
   loadReference() {
@@ -90,7 +193,8 @@ export class CityScene {
       const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide });
       const plane = new THREE.Mesh(new THREE.PlaneGeometry(10 * aspect, 10), material);
       this.fallback = plane;
-      this.app.add('reference-render', plane);
+      this.currentObjectKey = 'reference-render';
+      this.app.add(this.currentObjectKey, plane);
       this.frameObject(plane, Math.max(10 * aspect, 10));
       this.callbacks.onFallback();
     }, undefined, (error) => this.callbacks.onReferenceError(error));
@@ -121,14 +225,16 @@ export class CityScene {
 
   setWireframe(enabled) {
     this.wireframe = enabled;
-    if (this.model) {
-      this.model.traverse((child) => {
-        if (child.isMesh && child.material) child.material.wireframe = enabled;
+    const root = this.model || this.fallback;
+    if (!root) return;
+    root.traverse((child) => {
+      if (!child.isMesh || !child.material) return;
+      const materials = Array.isArray(child.material) ? child.material : [child.material];
+      materials.filter(Boolean).forEach((material) => {
+        material.wireframe = enabled;
+        material.needsUpdate = true;
       });
-    } else if (this.fallback?.material) {
-      this.fallback.material.wireframe = enabled;
-      this.fallback.material.needsUpdate = true;
-    }
+    });
   }
 
   setIntensity(value) {
@@ -181,7 +287,7 @@ export class CityScene {
       this.rim.color.set(0x8ca7d1);
     }
 
-    if (this.model) {
+    if (this.model && this.currentExhibit?.neutralMaterial) {
       this.model.traverse((child) => {
         if (child.isMesh && child.material?.color) {
           const materialColor = isDay

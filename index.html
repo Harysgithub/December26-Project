@@ -21,20 +21,20 @@
           <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
           <span>THE UNKNOWN<br />ATLAS</span>
         </a>
-        <div class="exhibit-label"><span>EXHIBIT</span><b>001</b></div>
+        <div class="exhibit-label"><span>EXHIBIT</span><b id="active-exhibit-number">001</b></div>
         <section class="exhibit-copy">
-          <p class="eyebrow">ARCHITECTURAL STUDY · 2017</p>
-          <h1>The 2017<br />City</h1>
-          <p class="description">An imagined urban landscape, composed of improbable structures and looping paths.</p>
+          <p class="eyebrow" id="active-exhibit-category">ARCHITECTURAL STUDY · 2017</p>
+          <h1 id="active-exhibit-title">The 2017 City</h1>
+          <p class="description" id="active-exhibit-description">An imagined urban landscape, composed of improbable structures and looping paths.</p>
         </section>
         <div class="panel-rule"></div>
         <nav class="navigation" aria-label="Exhibit navigation">
           <span class="eyebrow">COLLECTION</span>
-          <a class="nav-item active" href="#exhibit"><span class="nav-index">01</span><span>The 2017 City</span><span class="nav-dot"></span></a>
-          <a class="nav-item unavailable" aria-disabled="true"><span class="nav-index">02</span><span>Coming into view</span></a>
+          <a class="nav-item active" id="nav-city" href="#exhibit" aria-current="page"><span class="nav-index">01</span><span>The 2017 City</span><span class="nav-dot"></span></a>
+          <a class="nav-item" id="nav-bike" href="#exhibit"><span class="nav-index">02</span><span>Aprilia RSV4 1000</span><span class="nav-dot"></span></a>
           <a class="nav-item unavailable" aria-disabled="true"><span class="nav-index">03</span><span>Unmapped forms</span></a>
         </nav>
-        <div class="left-foot"><span class="tiny-cross">+</span><span>FIELD NOTES<br />NO. 001 — 2017</span></div>
+        <div class="left-foot"><span class="tiny-cross">+</span><span>FIELD NOTES<br />NO. <span id="field-note-number">001</span> — <span id="field-note-year">2017</span></span></div>
       </aside>
 
       <section class="viewport" id="exhibit" aria-label="Three-dimensional exhibit viewer">
@@ -65,15 +65,19 @@
           <div class="section-heading"><span class="section-number">02</span><h2>Appearance</h2></div>
           <div class="control-row"><span>Surface</span><div class="segmented" role="group" aria-label="Surface style"><button class="segment active" id="solid-mode" aria-pressed="true">Solid</button><button class="segment" id="wire-mode" aria-pressed="false">Wire</button></div></div>
           <label class="range-row" for="light-intensity"><span>Light intensity</span><output id="light-value">1.0</output><input id="light-intensity" type="range" min="0.2" max="2" value="1" step="0.1" /></label>
+          <div class="explode-control" id="explode-control" hidden>
+            <label class="range-row" for="explode-intensity"><span>Exploded view</span><output id="explode-value">0%</output><input id="explode-intensity" type="range" min="0" max="100" value="0" step="1" /></label>
+            <div class="explode-caption"><span>ASSEMBLED</span><span>EXPLODED</span></div>
+          </div>
         </section>
         <section class="control-section model-info">
           <div class="section-heading"><span class="section-number">03</span><h2>Model data</h2></div>
-          <dl><div><dt>Classification</dt><dd>Speculative city</dd></div><div><dt>Year recorded</dt><dd>2017</dd></div><div><dt>Geometry</dt><dd id="geometry-info">Awaiting source</dd></div><div><dt>Scale</dt><dd id="scale-info">—</dd></div></dl>
+          <dl><div><dt>Classification</dt><dd id="model-classification">Speculative city</dd></div><div><dt>Year recorded</dt><dd id="model-year">2017</dd></div><div><dt>Geometry</dt><dd id="geometry-info">Awaiting source</dd></div><div><dt>Scale</dt><dd id="scale-info">—</dd></div></dl>
         </section>
         <div class="right-foot"><span class="status-led" id="status-led"></span><span id="render-status">CONNECTING TO SOURCE</span></div>
       </aside>
 
-      <footer class="status-bar"><div class="status-exhibit"><span>ATLAS INDEX</span><b>001</b><i></i><span>THE 2017 CITY</span></div><div class="rendering-status"><span class="status-led"></span><span id="footer-status">INITIALISING RENDERER</span></div><div class="interaction-hint"><span class="mouse-icon">⌖</span> DRAG TO EXPLORE <i></i> SCROLL TO ZOOM</div></footer>
+      <footer class="status-bar"><div class="status-exhibit"><span>ATLAS INDEX</span><b id="footer-exhibit-number">001</b><i></i><span id="footer-exhibit-title">THE 2017 CITY</span></div><div class="rendering-status"><span class="status-led"></span><span id="footer-status">INITIALISING RENDERER</span></div><div class="interaction-hint"><span class="mouse-icon">⌖</span> DRAG TO EXPLORE <i></i> SCROLL TO ZOOM</div></footer>
     </main>
     <script type="module" src="/src/main.js"></script>
   </body>

@@ -6,12 +6,14 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "assets:bike:convert": "node scripts/convert-bike-step.mjs"
   },
   "dependencies": {
     "three": "^0.182.0"
   },
   "devDependencies": {
+    "occt-import-js": "^0.0.23",
     "vite": "^7.2.2"
   }
 }
