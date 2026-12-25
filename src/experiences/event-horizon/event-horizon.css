@@ -1,0 +1,40 @@
+:root { color-scheme: dark; font-family: 'Manrope', 'Segoe UI', sans-serif; color: #dce3ed; background: #05070d; font-synthesis: none; text-rendering: optimizeLegibility; }
+* { box-sizing: border-box; }
+html, body { width: 100%; min-width: 320px; min-height: 100%; margin: 0; }
+body { min-height: 100vh; background: radial-gradient(ellipse at 48% 42%, #111522 0%, #080a12 43%, #04060b 100%); }
+button, a { font: inherit; }
+.horizon-shell { min-height: 100svh; display: grid; grid-template-rows: 76px minmax(460px, 1fr) 92px; padding: 0 4.2vw; }
+.horizon-header, .horizon-footer { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(151, 171, 198, .16); }
+.back-link { color: #9daabd; display: inline-flex; gap: 10px; align-items: center; text-decoration: none; font: 11px 'DM Mono', monospace; letter-spacing: .15em; }
+.back-link:hover { color: #8fddf2; }
+.project-id, .header-index, .stage-label, .stage-coordinates, .stage-caption, .stage-scale, .footer-kicker, .render-state { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .16em; }
+.project-id { display: flex; gap: 14px; align-items: center; color: #b4bfce; }
+.project-id i { width: 3px; height: 3px; border-radius: 50%; background: #66cde8; box-shadow: 0 0 11px #66cde8; }
+.header-index { color: #768399; }.header-index b { color: #a5ddec; font-weight: 400; margin-left: 10px; }
+.horizon-stage { position: relative; overflow: hidden; min-height: 460px; }
+.horizon-canvas { position: absolute; inset: 0; }
+.three-canvas { display: block; width: 100%; height: 100%; outline: none; }
+.stage-label { position: absolute; top: 32px; left: 0; color: #a3afc1; pointer-events: none; }
+.status-light { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #62c9e4; box-shadow: 0 0 12px rgba(98, 201, 228, .6); margin-right: 12px; vertical-align: 1px; }
+.label-separator { color: #46556a; margin: 0 9px; }
+.stage-coordinates { position: absolute; right: 0; top: 31px; text-align: right; color: #8391a7; line-height: 1.9; pointer-events: none; }
+.stage-coordinates span { color: #56647a; font-size: 8px; }
+.stage-caption { position: absolute; left: 0; bottom: 32px; color: #8391a7; pointer-events: none; }.stage-caption span { color: #73d1e8; margin-right: 11px; }
+.stage-scale { position: absolute; right: 0; bottom: 34px; color: #68758a; display: flex; align-items: center; gap: 10px; pointer-events: none; }.stage-scale span { width: 35px; height: 1px; background: #718298; }
+.loading-state, .error-state { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 12px; color: #a0adbf; font: 10px 'DM Mono', monospace; letter-spacing: .12em; pointer-events: none; }
+.loading-state[hidden], .error-state[hidden] { display: none; }
+.loader-mark { width: 14px; height: 14px; border: 1px solid #2f5664; border-top-color: #70d7ee; border-radius: 50%; animation: horizon-spin .9s linear infinite; }
+.error-state { color: #f0a6a6; pointer-events: auto; }
+@keyframes horizon-spin { to { transform: rotate(360deg); } }
+.horizon-footer { border-top: 1px solid rgba(151, 171, 198, .16); border-bottom: 0; gap: 22px; }
+.horizon-footer > div:first-child { min-width: 200px; display: grid; gap: 7px; }.footer-kicker { color: #6e7c91; font-size: 8px; }.horizon-footer strong { font-size: 12px; font-weight: 600; letter-spacing: .08em; }
+.horizon-footer p { margin: 0; color: #8390a4; font-size: 11px; }
+.render-state { color: #8390a4; white-space: nowrap; }
+@media (max-width: 680px) {
+  .horizon-shell { grid-template-rows: 64px minmax(440px, 1fr) 90px; padding: 0 20px; }
+  .project-id { font-size: 8px; gap: 8px; }.header-index { display: none; }
+  .stage-label { top: 22px; font-size: 8px; }.stage-coordinates { top: 20px; font-size: 8px; }
+  .stage-caption { bottom: 22px; font-size: 8px; }.stage-scale { bottom: 24px; font-size: 8px; }
+  .horizon-footer { gap: 12px; }.horizon-footer > div:first-child { min-width: unset; }.horizon-footer strong { font-size: 9px; }.horizon-footer p { display: none; }.render-state { font-size: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; } }

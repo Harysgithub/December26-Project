@@ -1,4 +1,7 @@
 import { CityScene, EXHIBITS } from './CityScene.js';
+import { MorphismWheel } from './morphism/MorphismWheel.js';
+import { MorphismWheelController } from './morphism/MorphismWheelController.js';
+import { CinematicCamera } from './cinematics/CinematicCamera.js';
 import './style.css';
 
 const $ = (selector) => document.querySelector(selector);
@@ -11,6 +14,8 @@ const elements = {
   scale: $('#scale-info'), footerNumber: $('#footer-exhibit-number'), footerTitle: $('#footer-exhibit-title'),
   fieldNumber: $('#field-note-number'), fieldYear: $('#field-note-year'),
   explodeControl: $('#explode-control'), explode: $('#explode-intensity'), explodeValue: $('#explode-value'),
+  morphismTitle: $('#morphism-title'), morphismDescription: $('#morphism-description'), morphismTraits: $('#morphism-traits'),
+  morphismCount: $('#morphism-count'), morphismSwatch: $('#morphism-swatch'),
 };
 const setStatus = (text, ready = false) => {
   elements.status.textContent = text;
@@ -39,6 +44,7 @@ const sceneCallbacks = {
     elements.explode.value = '0';
     elements.explodeValue.value = '0%';
     elements.explodeValue.textContent = '0%';
+    syncSurfaceControls();
     setStatus(`${exhibit.id} · MODEL READY`, true);
   },
   onSourceError(exhibit, error) {
@@ -56,8 +62,80 @@ const sceneCallbacks = {
 };
 
 scene = new CityScene(elements.scene, sceneCallbacks);
+const cinematicCamera = new CinematicCamera({ camera: scene.app.camera, controls: scene.controls, canvas: scene.app.renderer.domElement });
+const cinematicStatus = $('#cinematic-status');
+scene.app.onUpdate((delta) => {
+  cinematicCamera.update(delta);
+  if (!cinematicCamera.active && cinematicStatus.textContent !== 'READY') cinematicStatus.textContent = 'READY';
+});
+const cinematicDuration = $('#cinematic-duration');
+const cinematicDurationValue = $('#cinematic-duration-value');
+cinematicDuration.addEventListener('input', () => {
+  cinematicCamera.setDuration(Number(cinematicDuration.value));
+  cinematicDurationValue.textContent = `${Number(cinematicDuration.value).toFixed(1)} s`;
+});
+for (const button of document.querySelectorAll('[data-cinematic]')) {
+  button.addEventListener('click', () => {
+    cinematicCamera.play(button.dataset.cinematic);
+    cinematicStatus.textContent = button.textContent.toUpperCase();
+  });
+}
+$('#cinematic-stop').addEventListener('click', () => {
+  cinematicCamera.stop({ restore: true });
+  cinematicStatus.textContent = 'READY';
+});
+
+function syncSurfaceControls() {
+  const wireframe = Boolean(scene?.wireframe);
+  $('#solid-mode').classList.toggle('active', !wireframe);
+  $('#wire-mode').classList.toggle('active', wireframe);
+  $('#solid-mode').setAttribute('aria-pressed', String(!wireframe));
+  $('#wire-mode').setAttribute('aria-pressed', String(wireframe));
+}
+
+let atmosphereTransitionTimeout;
+function showVisualStyle(style, index) {
+  const viewport = $('#exhibit');
+  viewport.classList.remove('atmosphere-visible');
+  clearTimeout(atmosphereTransitionTimeout);
+  atmosphereTransitionTimeout = setTimeout(() => {
+    document.documentElement.dataset.visualStyle = style.id;
+    viewport.classList.add('atmosphere-visible');
+  }, 190);
+  scene.applyVisualStyle(style.id);
+  elements.morphismTitle.textContent = style.name;
+  elements.morphismDescription.textContent = style.description;
+  elements.morphismTraits.textContent = style.traits;
+  elements.morphismCount.textContent = `${String(index + 1).padStart(2, '0')} / 09`;
+  const accent = style.material.color ?? '#9b83e8';
+  elements.morphismSwatch.style.background = accent;
+  elements.morphismSwatch.style.boxShadow = `0 0 14px ${accent}88`;
+  syncSurfaceControls();
+}
+
+const morphismWheel = new MorphismWheel(scene.app.camera, scene.app.scene);
+scene.app.onUpdate(() => morphismWheel.syncCamera());
+const morphismController = new MorphismWheelController({
+  hitArea: $('#morphism-wheel-hit-area'),
+  canvas: scene.app.renderer.domElement,
+  camera: scene.app.camera,
+  wheel: morphismWheel,
+  onSelect: showVisualStyle,
+});
+scene.onCameraChanged = (camera) => {
+  cinematicCamera.setCamera(camera);
+  morphismWheel.setCamera(camera);
+  morphismController.setCamera(camera);
+};
+$('#morphism-prev').addEventListener('click', () => morphismController.moveBy(-1));
+$('#morphism-next').addEventListener('click', () => morphismController.moveBy(1));
 
 function activateExhibit(exhibit) {
+  cinematicCamera.stop({ restore: false });
+  cinematicStatus.textContent = 'READY';
+  const wheelAvailable = exhibit.key === 'city';
+  morphismWheel.setVisible(wheelAvailable);
+  morphismController.setEnabled(wheelAvailable);
   document.title = `The Unknown Atlas — Exhibit ${exhibit.id}`;
   elements.number.textContent = exhibit.id;
   elements.category.textContent = exhibit.category;
@@ -85,9 +163,45 @@ function activateExhibit(exhibit) {
   scene.setExhibit(exhibit);
 }
 
+for (const [id, mode] of [['projection-perspective', 'perspective'], ['projection-isometric', 'isometric']]) {
+  $(`#${id}`).addEventListener('click', () => {
+    cinematicCamera.stop({ restore: false });
+    cinematicStatus.textContent = 'READY';
+    scene.setProjection(mode);
+    for (const [buttonId, buttonMode] of [['projection-perspective', 'perspective'], ['projection-isometric', 'isometric']]) {
+      const button = $(`#${buttonId}`);
+      const active = buttonMode === mode;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+  });
+}
+
 $('#nav-city').addEventListener('click', (event) => { event.preventDefault(); activateExhibit(EXHIBITS[0]); });
 $('#nav-bike').addEventListener('click', (event) => { event.preventDefault(); activateExhibit(EXHIBITS[1]); });
-$('#reset-camera').addEventListener('click', () => scene.reset());
+$('#reset-camera').addEventListener('click', () => { cinematicCamera.stop({ restore: false }); cinematicStatus.textContent = 'READY'; scene.reset(); });
+const autoRotateButton = $('#auto-rotate');
+function syncAutoRotateControl() {
+  const rotating = scene.autoRotate;
+  autoRotateButton.setAttribute('aria-pressed', String(rotating));
+  autoRotateButton.setAttribute('aria-label', `${rotating ? 'Pause' : 'Play'} model rotation`);
+  autoRotateButton.title = `${rotating ? 'Pause' : 'Play'} model rotation`;
+  $('#auto-rotate-icon').textContent = rotating ? 'Ⅱ' : '▶';
+  $('#auto-rotate-label').textContent = rotating ? 'Pause' : 'Play';
+}
+autoRotateButton.addEventListener('click', () => {
+  scene.setAutoRotate(!scene.autoRotate);
+  syncAutoRotateControl();
+});
+scene.controls.addEventListener('start', syncAutoRotateControl);
+const rotationSpeed = $('#rotation-speed');
+const rotationSpeedValue = $('#rotation-speed-value');
+rotationSpeed.addEventListener('input', () => {
+  const scale = Number(rotationSpeed.value);
+  scene.setAutoRotateSpeed(scale);
+  rotationSpeedValue.textContent = `${scale.toFixed(1)}×`;
+  updateRange(rotationSpeed);
+});
 $('#solid-mode').addEventListener('click', () => {
   scene.setWireframe(false);
   $('#solid-mode').classList.add('active'); $('#wire-mode').classList.remove('active');
@@ -115,8 +229,8 @@ $('#theme-toggle').addEventListener('click', () => {
   const theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
   document.documentElement.dataset.theme = theme;
   try { localStorage.setItem('unknown-atlas-theme', theme); } catch {}
-  scene.setTheme(theme);
   const next = theme === 'light' ? 'dark' : 'light';
+  $('#theme-toggle-icon').textContent = next === 'light' ? '☼' : '☾';
   $('#theme-toggle').setAttribute('aria-label', `Switch to ${next} theme`);
   $('#theme-toggle').title = `Switch to ${next} theme`;
   $('#theme-toggle-label').textContent = next.toUpperCase();
@@ -133,10 +247,18 @@ for (const [id, time] of [['day-mode', 'day'], ['night-mode', 'night']]) {
 }
 updateRange(light);
 updateRange(elements.explode);
+updateRange(rotationSpeed);
 const initialTheme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
-scene.setTheme(initialTheme);
 $('#theme-toggle-label').textContent = initialTheme === 'light' ? 'DARK' : 'LIGHT';
+$('#theme-toggle-icon').textContent = initialTheme === 'light' ? '☾' : '☼';
 $('#theme-toggle').setAttribute('aria-label', `Switch to ${initialTheme === 'light' ? 'dark' : 'light'} theme`);
+$('#theme-toggle').title = `Switch to ${initialTheme === 'light' ? 'dark' : 'light'} theme`;
 scene.setIntensity(Number(light.value));
 activateExhibit(EXHIBITS[0]);
-window.addEventListener('pagehide', () => scene.dispose(), { once: true });
+window.addEventListener('pagehide', () => {
+  cinematicCamera.dispose();
+  scene.controls.removeEventListener('start', syncAutoRotateControl);
+  morphismController.dispose();
+  morphismWheel.dispose();
+  scene.dispose();
+}, { once: true });

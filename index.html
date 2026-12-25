@@ -44,6 +44,7 @@
           <button class="time-button active" id="night-mode" type="button" aria-pressed="true"><span aria-hidden="true">☾</span> Night</button>
         </div>
         <div id="scene-container" class="scene-container"></div>
+        <div class="morphism-wheel-hit-area" id="morphism-wheel-hit-area" tabindex="0" role="group" aria-label="Morphism style wheel. Use left and right arrow keys to choose a style." aria-keyshortcuts="ArrowLeft ArrowRight Home End"></div>
         <div class="loading-state" id="loading-state" role="status"><span class="loader-ring"></span><span>Preparing exhibit</span><small>Loading source geometry</small></div>
         <div class="model-error" id="model-error" hidden role="status">
           <span class="error-index">SOURCE GEOMETRY UNAVAILABLE</span>
@@ -55,11 +56,32 @@
       </section>
 
       <aside class="side-panel right-panel">
-        <div class="right-heading"><span class="eyebrow">INSTRUMENTS</span><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light theme" title="Switch to light theme"><span class="theme-icon" aria-hidden="true">☼</span><span id="theme-toggle-label">LIGHT</span></button></div>
+        <div class="right-heading"><span class="eyebrow">INSTRUMENTS</span><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light theme" title="Switch to light theme"><span class="theme-icon" id="theme-toggle-icon" aria-hidden="true">☼</span><span id="theme-toggle-label">LIGHT</span></button></div>
+        <section class="morphism-info" id="morphism-info" aria-live="polite" aria-atomic="true">
+          <div class="morphism-info-kicker"><span class="morphism-swatch" id="morphism-swatch"></span><span>VISUAL LANGUAGE</span><span class="morphism-count" id="morphism-count">01 / 09</span></div>
+          <div class="morphism-title-row"><h2 id="morphism-title">Wireframe</h2><div class="morphism-stepper"><button id="morphism-prev" type="button" aria-label="Previous visual style">‹</button><button id="morphism-next" type="button" aria-label="Next visual style">›</button></div></div>
+          <p id="morphism-description">Expose the exhibit’s underlying structural mesh.</p>
+          <div class="morphism-traits" id="morphism-traits">Mesh lines · violet emission · open structure</div>
+        </section>
         <section class="control-section">
           <div class="section-heading"><span class="section-number">01</span><h2>Camera</h2></div>
           <p class="control-hint">DRAG TO ORBIT · SCROLL TO ZOOM</p>
-          <button class="reset-button" id="reset-camera"><span class="reset-icon">↺</span> Reset camera</button>
+          <div class="control-row projection-row"><span>Projection</span><div class="segmented" role="group" aria-label="Camera projection"><button class="segment active" id="projection-perspective" type="button" aria-pressed="true">Perspective</button><button class="segment" id="projection-isometric" type="button" aria-pressed="false">Isometric</button></div></div>
+          <div class="camera-actions">
+            <button class="reset-button" id="reset-camera"><span class="reset-icon" aria-hidden="true">↺</span> Reset camera</button>
+            <button class="rotate-button" id="auto-rotate" type="button" aria-pressed="false" aria-label="Play model rotation" title="Play model rotation"><span class="rotate-icon" id="auto-rotate-icon" aria-hidden="true">▶</span><span id="auto-rotate-label">Play</span></button>
+          </div>
+          <label class="rotation-speed-row" for="rotation-speed"><span>Rotation speed</span><output id="rotation-speed-value" for="rotation-speed">1.0×</output><input id="rotation-speed" type="range" min="0.25" max="3" value="1" step="0.05" aria-label="Model rotation speed" /></label>
+          <div class="cinematic-controls" role="group" aria-label="Cinematic camera presets">
+            <div class="cinematic-heading"><span>CINEMATICS</span><span id="cinematic-status" aria-live="polite">READY</span></div>
+            <div class="cinematic-buttons">
+              <button type="button" data-cinematic="dolly">Dolly zoom</button>
+              <button type="button" data-cinematic="crane">Crane reveal</button>
+              <button type="button" data-cinematic="orbit">Orbit reveal</button>
+              <button type="button" id="cinematic-stop">Stop / reset</button>
+            </div>
+            <label class="cinematic-duration" for="cinematic-duration"><span>Duration</span><output id="cinematic-duration-value">3.5 s</output><input id="cinematic-duration" type="range" min="1.5" max="8" value="3.5" step="0.5" /></label>
+          </div>
         </section>
         <section class="control-section">
           <div class="section-heading"><span class="section-number">02</span><h2>Appearance</h2></div>

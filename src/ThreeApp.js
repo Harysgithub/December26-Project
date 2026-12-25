@@ -74,9 +74,24 @@ export class ThreeApp {
   resize() {
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
-    this.camera.aspect = width / height;
+    if (this.camera.isOrthographicCamera) {
+      const viewHeight = this.camera.userData.viewHeight ?? (this.camera.top - this.camera.bottom);
+      const halfHeight = viewHeight / 2;
+      const halfWidth = halfHeight * (width / height);
+      this.camera.left = -halfWidth;
+      this.camera.right = halfWidth;
+      this.camera.top = halfHeight;
+      this.camera.bottom = -halfHeight;
+    } else {
+      this.camera.aspect = width / height;
+    }
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
+  }
+
+  setCamera(camera) {
+    this.camera = camera;
+    this.resize();
   }
 
   disposeObject(object) {
